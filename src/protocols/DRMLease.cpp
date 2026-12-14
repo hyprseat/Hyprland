@@ -11,12 +11,8 @@
 #include <fcntl.h>
 using namespace Hyprutils::OS;
 
-static SP<CDRMLeaseProtocol> leaseForParent(const WP<CDRMLeaseDeviceResource>& parent) {
-    const auto PARENT = parent.lock();
-    if (!PARENT)
-        return nullptr;
-
-    const auto IT = PROTO::lease.find(PARENT->m_deviceName);
+static SP<CDRMLeaseProtocol> leaseForDevice(const std::string& deviceName) {
+    const auto IT = PROTO::lease.find(deviceName);
     return IT == PROTO::lease.end() ? nullptr : IT->second;
 }
 
@@ -24,15 +20,16 @@ CDRMLeaseResource::CDRMLeaseResource(SP<CWpDrmLeaseV1> resource_, SP<CDRMLeaseRe
     if UNLIKELY (!good())
         return;
 
-    m_parent    = request->m_parent;
-    m_requested = request->m_requested;
+    m_parent     = request->m_parent;
+    m_deviceName = request->m_deviceName;
+    m_requested  = request->m_requested;
 
     m_resource->setOnDestroy([this](CWpDrmLeaseV1* r) {
-        if (const auto LEASE = leaseForParent(m_parent); LEASE)
+        if (const auto LEASE = leaseForDevice(m_deviceName); LEASE)
             LEASE->destroyResource(this);
     });
     m_resource->setDestroy([this](CWpDrmLeaseV1* r) {
-        if (const auto LEASE = leaseForParent(m_parent); LEASE)
+        if (const auto LEASE = leaseForDevice(m_deviceName); LEASE)
             LEASE->destroyResource(this);
     });
 
@@ -110,12 +107,13 @@ CDRMLeaseResource::~CDRMLeaseResource() {
     m_listeners.destroyLease.reset();
 }
 
-CDRMLeaseRequestResource::CDRMLeaseRequestResource(WP<CDRMLeaseDeviceResource> parent_, SP<CWpDrmLeaseRequestV1> resource_) : m_parent(parent_), m_resource(resource_) {
+CDRMLeaseRequestResource::CDRMLeaseRequestResource(WP<CDRMLeaseDeviceResource> parent_, SP<CWpDrmLeaseRequestV1> resource_) :
+    m_parent(parent_), m_resource(resource_) {
     if UNLIKELY (!good())
         return;
 
     m_resource->setOnDestroy([this](CWpDrmLeaseRequestV1* r) {
-        if (const auto LEASE = leaseForParent(m_parent); LEASE)
+        if (const auto LEASE = leaseForDevice(m_deviceName); LEASE)
             LEASE->destroyResource(this);
     });
 
@@ -132,7 +130,7 @@ CDRMLeaseRequestResource::CDRMLeaseRequestResource(WP<CDRMLeaseDeviceResource> p
             return;
         }
 
-        const auto LEASE = leaseForParent(m_parent);
+        const auto LEASE = leaseForDevice(m_deviceName);
         if (!LEASE) {
             m_resource->error(WP_DRM_LEASE_REQUEST_V1_ERROR_WRONG_DEVICE, "Lease device no longer available");
             return;
@@ -152,7 +150,7 @@ CDRMLeaseRequestResource::CDRMLeaseRequestResource(WP<CDRMLeaseDeviceResource> p
             return;
         }
 
-        const auto LEASE = leaseForParent(m_parent);
+        const auto LEASE = leaseForDevice(m_deviceName);
         if (!LEASE) {
             m_resource->error(WP_DRM_LEASE_REQUEST_V1_ERROR_WRONG_DEVICE, "Lease device no longer available");
             return;
@@ -186,11 +184,11 @@ CDRMLeaseConnectorResource::CDRMLeaseConnectorResource(WP<CDRMLeaseDeviceResourc
         return;
 
     m_resource->setOnDestroy([this](CWpDrmLeaseConnectorV1* r) {
-        if (const auto LEASE = leaseForParent(m_parent); LEASE)
+        if (const auto LEASE = leaseForDevice(m_deviceName); LEASE)
             LEASE->destroyResource(this);
     });
     m_resource->setDestroy([this](CWpDrmLeaseConnectorV1* r) {
-        if (const auto LEASE = leaseForParent(m_parent); LEASE)
+        if (const auto LEASE = leaseForDevice(m_deviceName); LEASE)
             LEASE->destroyResource(this);
     });
 
@@ -252,7 +250,8 @@ CDRMLeaseDeviceResource::CDRMLeaseDeviceResource(std::string deviceName_, SP<CWp
 
         LOG(Log::DEBUG, "New lease request {}", id);
 
-        RESOURCE->m_parent = m_self;
+        RESOURCE->m_parent     = m_self;
+        RESOURCE->m_deviceName = m_deviceName;
     });
 
     CFileDescriptor fd{PROTO::lease.at(m_deviceName)->m_backend.get()->getNonMasterFD()};
@@ -286,8 +285,9 @@ void CDRMLeaseDeviceResource::sendConnector(PHLMONITOR monitor) {
         return;
     }
 
-    RESOURCE->m_parent = m_self;
-    RESOURCE->m_self   = RESOURCE;
+    RESOURCE->m_parent     = m_self;
+    RESOURCE->m_deviceName = m_deviceName;
+    RESOURCE->m_self       = RESOURCE;
 
     LOG(Log::DEBUG, "Sending new connector {}", monitor->m_name);
 

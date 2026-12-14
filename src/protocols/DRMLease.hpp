@@ -27,6 +27,7 @@ class CDRMLeaseResource {
     bool                                        good();
 
     WP<CDRMLeaseDeviceResource>                 m_parent;
+    std::string                                 m_deviceName; // outlives m_parent, which a dying client destroys first
     std::vector<WP<CDRMLeaseConnectorResource>> m_requested;
     SP<Aquamarine::CDRMLease>                   m_lease;
 
@@ -45,6 +46,7 @@ class CDRMLeaseRequestResource {
     bool                                        good();
 
     WP<CDRMLeaseDeviceResource>                 m_parent;
+    std::string                                 m_deviceName; // outlives m_parent, which a dying client destroys first
     WP<CDRMLeaseRequestResource>                m_self;
     std::vector<WP<CDRMLeaseConnectorResource>> m_requested;
 
@@ -63,6 +65,7 @@ class CDRMLeaseConnectorResource {
 
     WP<CDRMLeaseConnectorResource>        m_self;
     WP<CDRMLeaseDeviceResource>           m_parent;
+    std::string                           m_deviceName; // outlives m_parent, which a dying client destroys first
     PHLMONITORREF                         m_monitor;
     bool                                  m_dead = false;
 
