@@ -428,7 +428,8 @@ void CMonitor::onDisconnect(bool destroy) {
         g_pHyprRenderer->glBackend()->destroyMonitorResources(m_self);
 
     // Cleanup everything. Move windows back, snap cursor, shit.
-    PHLMONITOR BACKUPMON = nullptr;
+    const bool CURSORHERE = logicalBox().containsPoint(Pointer::mgr()->position());
+    PHLMONITOR BACKUPMON  = nullptr;
     for (auto const& m : State::monitorState()->monitors()) {
         if (m.get() != this) {
             BACKUPMON = m;
@@ -475,8 +476,9 @@ void CMonitor::onDisconnect(bool destroy) {
     State::Workspace::monitorDisconnected(m_self.lock());
 
     if (BACKUPMON) {
-        // snap cursor
-        Pointer::pointerController()->warpTo(BACKUPMON->m_position + BACKUPMON->m_transformedSize / 2.F, true);
+        // snap the cursor if it was here: one on another monitor stays where it is
+        if (CURSORHERE)
+            Pointer::pointerController()->warpTo(BACKUPMON->m_position + BACKUPMON->m_transformedSize / 2.F, true);
     } else {
         Desktop::focusState()->surface().reset();
         Desktop::focusState()->window().reset();

@@ -18,7 +18,8 @@ namespace State {
         bool                isVRRActiveOnAnyMonitor() const;
 
       private:
-        bool m_scheduled = false;
+        bool                  m_scheduled = false;
+        mutable PHLMONITORREF m_cursorMonitor; // the monitor the cursor was on after the last arrange
     };
 
     UP<CMonitorLayoutController>& monitorLayoutController();

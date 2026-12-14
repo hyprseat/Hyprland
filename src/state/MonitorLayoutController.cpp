@@ -11,6 +11,7 @@
 #include "../managers/eventLoop/EventLoopManager.hpp"
 #include "../notification/NotificationOverlay.hpp"
 #include "../output/Monitor.hpp"
+#include "../pointer/PointerManager.hpp"
 #include "../protocols/XDGOutput.hpp"
 #include "../render/Renderer.hpp"
 #include "../xwayland/XWayland.hpp"
@@ -68,8 +69,29 @@ void CMonitorLayoutController::arrange() const {
         arrangeableMonitors.push_back(arrangeable);
     }
 
+    // the cursor stays on the monitor it is on: when the layout moves that monitor, it moves along. A monitor
+    // coming back still has its old position until it is arranged, possibly the one another monitor took in
+    // the meantime: the cursor is on the monitor it was on last time, if that one still contains it.
+    const auto CURSOR   = Pointer::mgr()->position();
+    const auto CONTAINS = [&](const PHLMONITOR& m) { return m && m->m_enabled && m->logicalBox().containsPoint(CURSOR); };
+    PHLMONITOR cursorMonitor = m_cursorMonitor.lock();
+    if (!CONTAINS(cursorMonitor)) {
+        cursorMonitor.reset();
+        for (const auto& m : State::monitorState()->monitors()) {
+            if (CONTAINS(m)) {
+                cursorMonitor = m;
+                break;
+            }
+        }
+    }
+    const auto CURSORMONPOS = cursorMonitor ? cursorMonitor->m_position : Vector2D{};
+
     LOG(Log::DEBUG, "arrangeMonitors: {} to arrange", arrangeableMonitors.size());
     State::monitorPositionController()->arrange(arrangeableMonitors, *PXWLFORCESCALEZERO);
+
+    if (cursorMonitor && cursorMonitor->m_position != CURSORMONPOS)
+        Pointer::mgr()->warpTo(CURSOR + cursorMonitor->m_position - CURSORMONPOS);
+    m_cursorMonitor = cursorMonitor;
 
     for (const auto& m : State::monitorState()->monitors()) {
         g_pHyprRenderer->arrangeLayersForMonitor(m->m_id);
