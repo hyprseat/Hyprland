@@ -248,3 +248,25 @@ TEST(Config, monitorParserSetMirror) {
     parser.setMirror("HDMI-A-1");
     EXPECT_EQ(parser.rule().m_mirrorOf, "HDMI-A-1");
 }
+
+TEST(Config, monitorRuleLeasable) {
+    CMonitorRule desktop;
+    EXPECT_FALSE(desktop.m_leasable);
+    EXPECT_FALSE(desktop.disablesDesktop());
+
+    CMonitorRule leasable;
+    leasable.m_leasable = true;
+    EXPECT_TRUE(leasable.disablesDesktop());
+
+    CMonitorRule disabled;
+    disabled.m_disabled = true;
+    EXPECT_TRUE(disabled.disablesDesktop());
+
+    // toggling leasable alone must re-apply the rule
+    EXPECT_EQ(desktop.compare(leasable), COMPARISON_NO_MATCH);
+    EXPECT_EQ(disabled.compare(leasable), COMPARISON_NO_MATCH);
+
+    CMonitorRule leasable2;
+    leasable2.m_leasable = true;
+    EXPECT_EQ(leasable.compare(leasable2), COMPARISON_FULL_MATCH);
+}

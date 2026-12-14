@@ -38,6 +38,10 @@ namespace Config {
 
         eMonitorRuleComparisonResult compare(const CMonitorRule& other) const;
 
+        // the output is not part of the desktop (disabled, or reserved for leasing)
+
+        bool                         disablesDesktop() const;
+
         eAutoDirs                    m_autoDir       = DIR_AUTO_NONE;
         std::string                  m_name          = "";
         Vector2D                     m_resolution    = Vector2D();
@@ -45,6 +49,7 @@ namespace Config {
         float                        m_scale         = -1;
         float                        m_refreshRate   = 60; // Hz
         bool                         m_disabled      = false;
+        bool                         m_leasable      = false; // not used by the desktop: offered to wp_drm_lease_v1 clients
         wl_output_transform          m_transform     = WL_OUTPUT_TRANSFORM_NORMAL;
         std::string                  m_mirrorOf      = "";
         bool                         m_enable10bit   = false;

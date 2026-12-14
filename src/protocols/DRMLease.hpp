@@ -59,6 +59,7 @@ class CDRMLeaseConnectorResource {
 
     bool                                  good();
     void                                  sendData();
+    void                                  withdraw();
 
     WP<CDRMLeaseConnectorResource>        m_self;
     WP<CDRMLeaseDeviceResource>           m_parent;
@@ -100,6 +101,8 @@ class CDRMLeaseProtocol : public IWaylandProtocol {
     virtual void                           bindManager(wl_client* client, void* data, uint32_t ver, uint32_t id);
 
     void                                   offer(PHLMONITOR monitor);
+    // stop offering a monitor; ends any lease that includes it
+    void                                   withdraw(PHLMONITOR monitor);
 
     SP<Aquamarine::IBackendImplementation> getBackend();
     std::string                            getDeviceName();

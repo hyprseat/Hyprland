@@ -100,6 +100,11 @@ namespace {
              p.rule().m_disabled = *sc<const Config::BOOL*>(v->data());
              return true;
          }},
+        {"leasable", []() -> ILuaConfigValue* { return new CLuaConfigBool(false); },
+         [](ILuaConfigValue* v, CMonitorRuleParser& p) {
+             p.rule().m_leasable = *sc<const Config::BOOL*>(v->data());
+             return true;
+         }},
         {"transform", []() -> ILuaConfigValue* { return new CLuaConfigInt(0, 0, 7); },
          [](ILuaConfigValue* v, CMonitorRuleParser& p) {
              p.rule().m_transform = sc<wl_output_transform>(*sc<const Config::INTEGER*>(v->data()));
@@ -612,6 +617,8 @@ static int hlPermission(lua_State* L) {
         type = PERMISSION_TYPE_KEYBOARD;
     else if (typeStr == "input-capture")
         type = PERMISSION_TYPE_INPUT_CAPTURE;
+    else if (typeStr == "drm-lease")
+        type = PERMISSION_TYPE_DRM_LEASE;
 
     if (modeStr == "ask")
         mode = PERMISSION_RULE_ALLOW_MODE_ASK;

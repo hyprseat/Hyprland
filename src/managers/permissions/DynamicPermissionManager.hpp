@@ -20,6 +20,7 @@ enum eDynamicPermissionType : uint8_t {
     PERMISSION_TYPE_KEYBOARD,
     PERMISSION_TYPE_CURSOR_POS,
     PERMISSION_TYPE_INPUT_CAPTURE,
+    PERMISSION_TYPE_DRM_LEASE,
 };
 
 enum eDynamicPermissionRuleSource : uint8_t {

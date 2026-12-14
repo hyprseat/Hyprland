@@ -56,6 +56,7 @@ static const char* permissionToString(eDynamicPermissionType type) {
         case PERMISSION_TYPE_KEYBOARD: return "PERMISSION_TYPE_KEYBOARD";
         case PERMISSION_TYPE_CURSOR_POS: return "PERMISSION_TYPE_CURSOR_POS";
         case PERMISSION_TYPE_INPUT_CAPTURE: return "PERMISSION_TYPE_INPUT_CAPTURE";
+        case PERMISSION_TYPE_DRM_LEASE: return "PERMISSION_TYPE_DRM_LEASE";
     }
 
     return "error";
@@ -259,6 +260,7 @@ void CDynamicPermissionManager::askForPermission(wl_client* client, const std::s
         case PERMISSION_TYPE_KEYBOARD: description = I18n::i18nEngine()->localize(I18n::TXT_KEY_PERMISSION_REQUEST_KEYBOARD, {{"keyboard", binaryPath}}); break;
         case PERMISSION_TYPE_UNKNOWN: description = I18n::i18nEngine()->localize(I18n::TXT_KEY_PERMISSION_REQUEST_UNKNOWN, {{"app", appName}}); break;
         case PERMISSION_TYPE_INPUT_CAPTURE: description = I18n::i18nEngine()->localize(I18n::TXT_KEY_PERMISSION_REQUEST_INPUT_CAPTURE, {{"app", appName}}); break;
+        case PERMISSION_TYPE_DRM_LEASE: description = I18n::i18nEngine()->localize(I18n::TXT_KEY_PERMISSION_REQUEST_DRM_LEASE, {{"app", appName}}); break;
     }
 
     std::vector<std::string> options;

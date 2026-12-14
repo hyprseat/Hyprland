@@ -278,7 +278,7 @@ void CMonitor::onConnect(bool noRule) {
     // get monitor rule that matches
     auto monitorRule = Config::monitorRuleMgr()->get(m_self.lock());
 
-    if (m_enabled && !monitorRule.m_disabled) {
+    if (m_enabled && !monitorRule.disablesDesktop()) {
         auto cpy = monitorRule;
         applyMonitorRule(std::move(cpy));
 
@@ -289,17 +289,20 @@ void CMonitor::onConnect(bool noRule) {
     }
 
     // if it's disabled, disable and ignore
-    if (monitorRule.m_disabled) {
+    if (monitorRule.disablesDesktop()) {
 
         m_output->state->resetExplicitFences();
         m_output->state->setEnabled(false);
 
-        if (!m_state.commit())
+        if (!m_isBeingLeased && !m_state.commit())
             LOG(Log::ERR, "Couldn't commit disabled state on output {}", m_name);
 
         m_enabled = false;
 
         m_listeners.frame.reset();
+
+        if (monitorRule.m_leasable)
+            offerForLease();
         return;
     }
 
@@ -379,6 +382,25 @@ void CMonitor::onConnect(bool noRule) {
     IPC::Socket2::sock()->postEvent({"monitoradded", m_name});
     IPC::Socket2::sock()->postEvent({"monitoraddedv2", std::format("{},{},{}", m_id, m_name, m_shortDescription)});
     Event::bus()->m_events.monitor.added.emit(m_self.lock());
+}
+
+void CMonitor::offerForLease() {
+    for (auto& [name, lease] : PROTO::lease) {
+        if (!lease || m_output->getBackend() != lease->getBackend())
+            continue;
+
+        lease->offer(m_self.lock());
+    }
+}
+
+void CMonitor::withdrawFromLease() {
+    if (m_output->nonDesktop)
+        return;
+
+    for (auto& [name, lease] : PROTO::lease) {
+        if (lease)
+            lease->withdraw(m_self.lock());
+    }
 }
 
 void CMonitor::onDisconnect(bool destroy) {
@@ -672,20 +694,29 @@ bool CMonitor::applyMonitorRule(Config::CMonitorRule&& pMonitorRule) {
     const auto RULE = &pMonitorRule;
 
     // if it's disabled, disable and ignore
-    if (RULE->m_disabled) {
+    if (RULE->disablesDesktop()) {
         m_output->state->resetExplicitFences();
         m_output->state->setAdaptiveSync(false);
         m_output->state->setEnabled(false);
 
+        const bool LEASABLE = RULE->m_leasable;
         m_activeMonitorRule = std::move(pMonitorRule);
 
-        if (!m_state.commit())
+        if (!m_isBeingLeased && !m_state.commit())
             LOG(Log::WARN, "state.commit() failed in CMonitor::applyMonitorRule");
+
+        if (LEASABLE)
+            offerForLease();
+        else
+            withdrawFromLease();
 
         m_events.modeChanged.emit();
 
         return true;
     }
+
+    // a desktop output: take it back if it was offered for leasing
+    withdrawFromLease();
 
     // don't touch VR headsets
     if (m_output->nonDesktop)

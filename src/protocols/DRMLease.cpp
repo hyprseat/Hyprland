@@ -1,6 +1,7 @@
 #include "DRMLease.hpp"
 #include "../Compositor.hpp"
 #include "../output/Monitor.hpp"
+#include "../managers/permissions/DynamicPermissionManager.hpp"
 #include "../event/EventBus.hpp"
 #include "drm-lease-v1.hpp"
 #include "managers/eventLoop/EventLoopManager.hpp"
@@ -36,11 +37,19 @@ CDRMLeaseResource::CDRMLeaseResource(SP<CWpDrmLeaseV1> resource_, SP<CDRMLeaseRe
     });
 
     for (auto const& m : m_requested) {
-        if (!m->m_monitor || m->m_monitor->m_isBeingLeased) {
-            LOG(Log::ERR, "Rejecting lease: no monitor or monitor is being leased for {}", (m->m_monitor ? m->m_monitor->m_name : "null"));
+        if (!m || m->m_dead || !m->m_monitor || m->m_monitor->m_isBeingLeased) {
+            LOG(Log::ERR, "Rejecting lease: no monitor, withdrawn, or monitor is being leased for {}", (m && m->m_monitor ? m->m_monitor->m_name : "null"));
             m_resource->sendFinished();
             return;
         }
+    }
+
+    // a desktop output (offered through a leasable monitor rule) is a privileged ask, unlike a VR headset
+    if (std::ranges::any_of(m_requested, [](const auto& m) { return !m->m_monitor->m_output->nonDesktop; }) &&
+        g_pDynamicPermissionManager->clientPermissionMode(m_resource->client(), PERMISSION_TYPE_DRM_LEASE) != PERMISSION_RULE_ALLOW_MODE_ALLOW) {
+        LOG(Log::ERR, "Rejecting lease: client is not allowed to lease desktop outputs");
+        m_resource->sendFinished();
+        return;
     }
 
     // grant the lease if it is seemingly valid
@@ -193,6 +202,14 @@ CDRMLeaseConnectorResource::CDRMLeaseConnectorResource(WP<CDRMLeaseDeviceResourc
         m_resource->sendWithdrawn();
         m_dead = true;
     });
+}
+
+void CDRMLeaseConnectorResource::withdraw() {
+    if (m_dead)
+        return;
+
+    m_resource->sendWithdrawn();
+    m_dead = true;
 }
 
 bool CDRMLeaseConnectorResource::good() {
@@ -348,6 +365,34 @@ void CDRMLeaseProtocol::offer(PHLMONITOR monitor) {
 
     for (auto const& m : m_managers) {
         m->sendConnector(monitor);
+        m->m_resource->sendDone();
+    }
+}
+
+void CDRMLeaseProtocol::withdraw(PHLMONITOR monitor) {
+    const bool OFFERED = std::ranges::find(m_offeredOutputs, monitor) != m_offeredOutputs.end();
+    std::erase_if(m_offeredOutputs, [monitor](const auto& e) { return e.expired() || e == monitor; });
+
+    // the compositor takes the output back: revoke leases that include it
+    for (auto const& l : m_leases) {
+        if (!l->m_lease || !l->m_lease->active)
+            continue;
+
+        if (std::ranges::any_of(l->m_requested, [monitor](const auto& c) { return c && c->m_monitor == monitor; })) {
+            LOG(Log::DEBUG, "Revoking the lease of {}: the output is no longer leasable", monitor->m_name);
+            l->m_lease->terminate();
+        }
+    }
+
+    if (!OFFERED)
+        return;
+
+    for (auto const& c : m_connectors) {
+        if (c->m_monitor == monitor)
+            c->withdraw();
+    }
+
+    for (auto const& m : m_managers) {
         m->m_resource->sendDone();
     }
 }

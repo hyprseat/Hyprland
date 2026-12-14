@@ -51,6 +51,8 @@ CMonitorRule CMonitorRuleManager::get(const PHLMONITOR PMONITOR) {
 
         LOG(Log::DEBUG, " > overriding enabled: {} -> {}", !rule.m_disabled, !CONFIG->enabled);
         rule.m_disabled = !CONFIG->enabled;
+        if (CONFIG->enabled)
+            rule.m_leasable = false;
 
         if ((CONFIG->committedProperties & OUTPUT_HEAD_COMMITTED_MODE) || (CONFIG->committedProperties & OUTPUT_HEAD_COMMITTED_CUSTOM_MODE)) {
             LOG(Log::DEBUG, " > overriding mode: {:.0f}x{:.0f}@{:.2f}Hz -> {:.0f}x{:.0f}@{:.2f}Hz", rule.m_resolution.x, rule.m_resolution.y, rule.m_refreshRate,
@@ -182,8 +184,8 @@ void CMonitorRuleManager::ensureMonitorStatus() {
         if (!m->m_output)
             continue;
 
-        if (m->m_enabled == m->m_activeMonitorRule.m_disabled)
-            m->m_activeMonitorRule.m_disabled ? m->onDisconnect() : m->onConnect(true);
+        if (m->m_enabled == m->m_activeMonitorRule.disablesDesktop())
+            m->m_activeMonitorRule.disablesDesktop() ? m->onDisconnect() : m->onConnect(true);
     }
 
     for (auto const& w : Desktop::windowState()->windows()) {

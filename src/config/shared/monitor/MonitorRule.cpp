@@ -4,6 +4,10 @@
 
 using namespace Config;
 
+bool CMonitorRule::disablesDesktop() const {
+    return m_disabled || m_leasable;
+}
+
 eMonitorRuleComparisonResult CMonitorRule::compare(const CMonitorRule& other) const {
     // hard props
     const auto SAME_RES          = m_resolution == other.m_resolution;
@@ -11,7 +15,7 @@ eMonitorRuleComparisonResult CMonitorRule::compare(const CMonitorRule& other) co
     const auto SAME_SCALE        = m_scale == other.m_scale; // scale is hard due to checks
     const auto SAME_BITNESS      = other.m_enable10bit == m_enable10bit;
     const auto SAME_DRM_MODELINE = !std::memcmp(&m_drmMode, &other.m_drmMode, sizeof(m_drmMode));
-    const auto SAME_ENABLED      = other.m_disabled == m_disabled;
+    const auto SAME_ENABLED      = other.m_disabled == m_disabled && other.m_leasable == m_leasable;
 
     if (!SAME_ENABLED || !SAME_RES || !SAME_REFRESH || !SAME_SCALE || !SAME_BITNESS || !SAME_DRM_MODELINE)
         return COMPARISON_NO_MATCH;
