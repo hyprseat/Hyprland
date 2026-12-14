@@ -40,6 +40,7 @@ static SMonitorSnapshot monitorSnapshot(const PHLMONITOR& monitor) {
         .address         = monitor->m_name,
         .activeWorkspace = monitor->m_activeWorkspace ? std::optional{workspaceIdentity(monitor->m_activeWorkspace)} : std::nullopt,
         .fallback        = monitor->m_isUnsafeFallback,
+        .handedOver      = monitor->m_activeMonitorRule.m_leasable,
     };
 }
 

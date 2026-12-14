@@ -96,7 +96,12 @@ void CMonitorLifecyclePolicy::monitorDisconnected(const SMonitorSnapshot& monito
     if (monitor.address.empty())
         return;
 
-    if (monitor.activeWorkspace && !monitor.activeWorkspace->address.empty())
+    if (monitor.handedOver) {
+        // the user keeps working without this output, likely for long: when it comes back it starts
+        // empty instead of pulling workspaces away from where they have been since
+        m_rememberedActiveWorkspaces.erase(monitor.address);
+        std::erase_if(m_returnMonitors, [&monitor](const auto& entry) { return entry.second == monitor.address; });
+    } else if (monitor.activeWorkspace && !monitor.activeWorkspace->address.empty())
         m_rememberedActiveWorkspaces.insert_or_assign(monitor.address, *monitor.activeWorkspace);
 
     const auto MONITORS   = context.monitors();
@@ -111,7 +116,7 @@ void CMonitorLifecyclePolicy::monitorDisconnected(const SMonitorSnapshot& monito
             continue;
 
         const auto RETURN = std::ranges::find_if(m_returnMonitors, [&workspace](const auto& entry) { return entry.first == workspace.identity; });
-        if (ON_DISCONNECTING_MONITOR && !monitor.fallback && RETURN == m_returnMonitors.end())
+        if (ON_DISCONNECTING_MONITOR && !monitor.fallback && !monitor.handedOver && RETURN == m_returnMonitors.end())
             m_returnMonitors.emplace_back(workspace.identity, monitor.address);
 
         if (BACKUP != MONITORS.end())

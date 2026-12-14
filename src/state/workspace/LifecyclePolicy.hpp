@@ -22,6 +22,8 @@ namespace State::Workspace {
         std::string                       address;
         std::optional<SWorkspaceIdentity> activeWorkspace;
         bool                              fallback = false;
+        // disabled to be handed to a DRM lease: its workspaces move away for good, nothing comes back
+        bool                              handedOver = false;
     };
 
     struct SWorkspaceSnapshot {

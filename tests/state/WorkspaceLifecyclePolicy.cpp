@@ -208,6 +208,48 @@ TEST(WorkspaceLifecyclePolicy, disconnectRemembersActiveAddressAndReconnectResto
               }));
 }
 
+TEST(WorkspaceLifecyclePolicy, handedOverMonitorComesBackEmpty) {
+    CMonitorLifecyclePolicy policy;
+    CFakePolicyContext      context;
+    context.m_monitors = {
+        monitor("monitor:left", "workspace:left"),
+        monitor("monitor:right", "workspace:right"),
+    };
+    context.m_workspaces = {
+        workspace("workspace:left", "monitor:left"),
+        workspace("workspace:right", "monitor:right"),
+    };
+    context.m_defaultCandidates["monitor:left"] = {{identity("workspace:new"), std::nullopt}};
+
+    // an earlier, ordinary disconnect left a way back to monitor:left; handing it over forgets it
+    policy.monitorDisconnected(context.m_monitors.front(), context);
+    context.removeMonitor("monitor:left");
+    context.m_monitors.emplace_back(monitor("monitor:left"));
+    policy.monitorConnected(context.m_monitors.back(), context);
+    ASSERT_EQ(context.workspace(identity("workspace:left")).monitorAddress, "monitor:left");
+    context.m_monitors.back().activeWorkspace = identity("workspace:left");
+
+    auto handedOver       = context.m_monitors.back();
+    handedOver.handedOver = true;
+    policy.monitorDisconnected(handedOver, context);
+
+    EXPECT_FALSE(policy.rememberedActiveWorkspace("monitor:left").has_value());
+    EXPECT_FALSE(policy.returnMonitorAddress(identity("workspace:left")).has_value());
+    EXPECT_EQ(context.workspace(identity("workspace:left")).monitorAddress, "monitor:right");
+
+    context.removeMonitor("monitor:left");
+    context.m_monitors.emplace_back(monitor("monitor:left"));
+    context.m_actions.clear();
+    policy.monitorConnected(context.m_monitors.back(), context);
+
+    EXPECT_EQ(context.workspace(identity("workspace:left")).monitorAddress, "monitor:right");
+    EXPECT_EQ(context.m_actions,
+              (std::vector<SRecordedAction>{
+                  {SRecordedAction::eType::CREATE, "workspace:new", "monitor:left"},
+                  {SRecordedAction::eType::ACTIVATE, "workspace:new", "monitor:left"},
+              }));
+}
+
 TEST(WorkspaceLifecyclePolicy, reconnectToleratesWorkspaceDestructionDuringMove) {
     CMonitorLifecyclePolicy policy;
     CFakePolicyContext      context;
