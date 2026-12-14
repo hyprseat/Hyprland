@@ -373,6 +373,14 @@ void CDRMLeaseProtocol::withdraw(PHLMONITOR monitor) {
     const bool OFFERED = std::ranges::find(m_offeredOutputs, monitor) != m_offeredOutputs.end();
     std::erase_if(m_offeredOutputs, [monitor](const auto& e) { return e.expired() || e == monitor; });
 
+    // withdraw first, so a client learning its lease finished already knows not to ask again
+    if (OFFERED) {
+        for (auto const& c : m_connectors) {
+            if (c->m_monitor == monitor)
+                c->withdraw();
+        }
+    }
+
     // the compositor takes the output back: revoke leases that include it
     for (auto const& l : m_leases) {
         if (!l->m_lease || !l->m_lease->active)
@@ -386,11 +394,6 @@ void CDRMLeaseProtocol::withdraw(PHLMONITOR monitor) {
 
     if (!OFFERED)
         return;
-
-    for (auto const& c : m_connectors) {
-        if (c->m_monitor == monitor)
-            c->withdraw();
-    }
 
     for (auto const& m : m_managers) {
         m->m_resource->sendDone();
