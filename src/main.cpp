@@ -283,7 +283,8 @@ int main(int argc, char** argv) {
         g_pCompositor->m_startLockedCommand = startLockedCommand;
     }
 
-    if (!watchdogOk && !verifyConfig)
+    // a supervised session's supervisor is its watchdog (see CCompositor::performUserChecks)
+    if (!watchdogOk && !verifyConfig && !getenv("AQ_SUPERVISOR_FD"))
         LOG(Log::WARN, "WARNING: Hyprland is being launched without start-hyprland. This is highly advised against.");
 
     g_pCompositor->initServer(socketName, socketFd);

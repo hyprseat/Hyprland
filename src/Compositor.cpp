@@ -926,7 +926,10 @@ void CCompositor::performUserChecks() {
                                                  12000, ICON_WARNING);
     }
 
-    if (!m_watchdogWriteFd.isValid() && !*PNOWATCHDOG)
+    // a supervised session (AQ_SUPERVISOR_FD) has its watchdog already: the supervisor decides what
+    // happens when the compositor dies, and a restart by start-hyprland would not get its devices
+    const bool SUPERVISED = m_aqBackend->hasSession() && m_aqBackend->session->supervised();
+    if (!m_watchdogWriteFd.isValid() && !*PNOWATCHDOG && !SUPERVISED)
         Notification::overlay()->addNotification(I18n::i18nEngine()->localize(I18n::TXT_KEY_NOTIF_NO_WATCHDOG), CHyprColor{1.0, 0.1, 0.1, 1.0}, 15000, ICON_WARNING);
 
     if (!g_pHyprRenderer->fp16Supported())
