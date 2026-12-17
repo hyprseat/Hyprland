@@ -748,6 +748,38 @@ static std::string workspaceRulesRequest(eHyprCtlOutputFormat format, std::strin
     return result;
 }
 
+// the monitor rules, in order: what each names, whether the configuration said it (or hyprctl eval, at
+// runtime), and the monitors it names now (a name or a description; the catch-all "" names none)
+static std::string monitorRulesRequest(eHyprCtlOutputFormat format, std::string request) {
+    std::string result = format == eHyprCtlOutputFormat::FORMAT_JSON ? "[" : "";
+    for (auto const& r : Config::monitorRuleMgr()->all()) {
+        std::vector<std::string> names;
+        if (!r.m_name.empty()) {
+            for (auto const& m : State::monitorState()->allMonitors()) {
+                if (m->matchesStaticSelector(r.m_name))
+                    names.emplace_back(m->m_name);
+            }
+        }
+        if (format == eHyprCtlOutputFormat::FORMAT_JSON) {
+            std::string list;
+            for (auto const& n : names)
+                list += std::format("\"{}\",", escapeJSONStrings(n));
+            trimTrailingComma(list);
+            result += std::format(R"#({{"output": "{}", "config": {}, "monitors": [{}]}},)#", escapeJSONStrings(r.m_name), r.m_fromConfig ? "true" : "false", list);
+        } else {
+            std::string list;
+            for (auto const& n : names)
+                list += (list.empty() ? "" : ", ") + n;
+            result += std::format("Monitor rule {}:\n\tconfig: {}\n\tmonitors: {}\n\n", r.m_name.empty() ? "(every monitor)" : r.m_name, r.m_fromConfig ? "yes" : "no", list);
+        }
+    }
+    if (format == eHyprCtlOutputFormat::FORMAT_JSON) {
+        trimTrailingComma(result);
+        result += "]";
+    }
+    return result;
+}
+
 static std::string activeWindowRequest(eHyprCtlOutputFormat format, std::string request) {
     const auto PWINDOW = Desktop::focusState()->window();
 
@@ -2083,6 +2115,7 @@ static SCommand legacyCommand(std::string name, eCommandMatch match, F handler) 
 void IPC::Socket1::registerBuiltinCommands(CSocket1& socket) {
     socket.registerCommand(legacyCommand("workspaces", COMMAND_MATCH_EXACT, workspacesRequest));
     socket.registerCommand(legacyCommand("workspacerules", COMMAND_MATCH_EXACT, workspaceRulesRequest));
+    socket.registerCommand(legacyCommand("monitorrules", COMMAND_MATCH_EXACT, monitorRulesRequest));
     socket.registerCommand(legacyCommand("activeworkspace", COMMAND_MATCH_EXACT, activeWorkspaceRequest));
     socket.registerCommand(SCommand{.name = "clients", .match = COMMAND_MATCH_EXACT, .handler = [](const SRequest& request) { return clientsRequest(request); }});
     socket.registerCommand(legacyCommand("kill", COMMAND_MATCH_EXACT, killRequest));

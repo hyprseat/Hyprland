@@ -50,6 +50,7 @@ namespace Config {
         float                        m_refreshRate   = 60; // Hz
         bool                         m_disabled      = false;
         bool                         m_leasable      = false; // not used by the desktop: offered to wp_drm_lease_v1 clients
+        bool                         m_fromConfig    = false; // said by the configuration, not at runtime (hyprctl eval)
         wl_output_transform          m_transform     = WL_OUTPUT_TRANSFORM_NORMAL;
         std::string                  m_mirrorOf      = "";
         bool                         m_enable10bit   = false;

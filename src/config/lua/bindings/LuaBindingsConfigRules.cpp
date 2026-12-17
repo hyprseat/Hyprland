@@ -1105,6 +1105,8 @@ static int hlMonitor(lua_State* L) {
     const auto         existing = std::ranges::find_if(Config::monitorRuleMgr()->all(), [&output](const auto& rule) { return rule.m_name == output; });
     if (existing != Config::monitorRuleMgr()->all().end())
         parser.rule() = *existing;
+    if (!self->isDynamicParse())
+        parser.rule().m_fromConfig = true;
 
     lua_pushnil(L);
     while (lua_next(L, 1) != 0) {
