@@ -3,6 +3,7 @@
 #include "Monitor.hpp"
 #include "../config/ConfigValue.hpp"
 #include "../managers/eventLoop/EventLoopManager.hpp"
+#include "../managers/eventLoop/EventLoopTimer.hpp"
 #include "../managers/screenshare/ScreenshareManager.hpp"
 #include "../protocols/PresentationTime.hpp"
 #include "../render/Renderer.hpp"
@@ -21,6 +22,8 @@ COutputCommitCoordinator::COutputCommitCoordinator(CMonitor* monitor) : m_monito
 
 COutputCommitCoordinator::~COutputCommitCoordinator() {
     cancelPending();
+    if (m_retryTimer && g_pEventLoopManager)
+        g_pEventLoopManager->removeTimer(m_retryTimer);
 }
 
 bool COutputCommitCoordinator::asyncEnabled() const {
@@ -169,6 +172,10 @@ void COutputCommitCoordinator::onCommitResult(const Aquamarine::IOutput::SCommit
 void COutputCommitCoordinator::submitted(SFrame& frame, bool async) {
     LOG(Log::TRACE, "COutputCommitCoordinator: submitted {}, async={}", m_monitor->m_name, async);
 
+    if (m_failedInARow > 3)
+        LOG(Log::INFO, "COutputCommitCoordinator: {} commits again after {} refusals", m_monitor->m_name, m_failedInARow);
+    m_failedInARow = 0;
+
     if (frame.damage)
         frame.damage->commit();
 
@@ -242,7 +249,32 @@ void COutputCommitCoordinator::failed(SFrame&& frame, bool rollbackSwapchain) {
     scheduleRecovery();
 }
 
+bool COutputCommitCoordinator::backingOff() const {
+    return m_failedInARow > 3 && m_retryTimer && m_retryTimer->armed();
+}
+
 void COutputCommitCoordinator::scheduleRecovery() {
+    // a commit the kernel keeps refusing (an output it no longer lets us drive) must not become a
+    // render loop at full speed: after a few refusals in a row, retries are spaced out, up to 1 s
+    if (++m_failedInARow > 3) {
+        const auto DELAY = std::chrono::milliseconds(std::min<uint64_t>(1000, 16ULL << std::min<uint32_t>(m_failedInARow - 3, 6)));
+        if (m_failedInARow == 4 || m_failedInARow % 60 == 0)
+            LOG(Log::WARN, "COutputCommitCoordinator: {} commits refused in a row for {}, retrying in {} ms", m_failedInARow, m_monitor->m_name, DELAY.count());
+        if (!m_retryTimer) {
+            m_retryTimer = makeShared<CEventLoopTimer>(
+                std::nullopt,
+                [monitor = m_monitor->m_self](SP<CEventLoopTimer> self, void* data) {
+                    if (monitor)
+                        monitor->scheduleFrame(Aquamarine::IOutput::AQ_SCHEDULE_RENDER_MONITOR);
+                },
+                nullptr);
+            g_pEventLoopManager->addTimer(m_retryTimer);
+        }
+        if (!m_retryTimer->armed())
+            m_retryTimer->updateTimeout(DELAY);
+        return;
+    }
+
     g_pEventLoopManager->doLater([monitor = m_monitor->m_self] {
         if (monitor)
             monitor->scheduleFrame(Aquamarine::IOutput::AQ_SCHEDULE_RENDER_MONITOR);

@@ -7,6 +7,8 @@
 #include <aquamarine/output/Output.hpp>
 #include <optional>
 
+class CEventLoopTimer;
+
 namespace Monitor {
     class CMonitor;
 
@@ -56,6 +58,8 @@ namespace Monitor {
         void                         onCommitResult(const Aquamarine::IOutput::SCommitResult& result);
         void                         onPresented(uint64_t id, bool presented);
         void                         cancelPending();
+        // commits keep being refused and a spaced-out retry is waiting: do not render until then
+        bool                         backingOff() const;
 
       private:
         bool                         canSubmitAsync(const SFrame& frame) const;
@@ -69,5 +73,8 @@ namespace Monitor {
         std::optional<SFrame>        m_pending;
         std::optional<SStagedRender> m_stagedRender;
         bool                         m_stateCommitPending = false;
+        // commits refused in a row, and the timer that spaces out the retries once there are many
+        uint32_t                     m_failedInARow = 0;
+        SP<CEventLoopTimer>          m_retryTimer;
     };
 }

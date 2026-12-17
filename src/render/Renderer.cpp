@@ -2254,6 +2254,11 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
     if (m_renderingMonitor || m_context.active() || !pMonitor)
         return;
 
+    // the kernel keeps refusing this monitor's commits: wait for the spaced-out retry rather than
+    // render a frame that will be thrown away (damage stays, the retry repaints it all)
+    if (commit && pMonitor->m_commitCoordinator && pMonitor->m_commitCoordinator->backingOff())
+        return;
+
     // Hooks outside a render session must not re-enter monitor orchestration.
     m_renderingMonitor = true;
     const CScopeGuard                                     monitorRenderGuard([this] { m_renderingMonitor = false; });
