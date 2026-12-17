@@ -19,6 +19,7 @@
 #include "../../shared/monitor/MonitorRuleManager.hpp"
 #include "../../shared/monitor/Parser.hpp"
 #include "../../shared/workspace/WorkspaceRuleManager.hpp"
+#include "../../../state/MonitorState.hpp"
 
 #include "../../../desktop/rule/Engine.hpp"
 #include "../../../desktop/rule/layerRule/LayerRule.hpp"
@@ -1105,6 +1106,22 @@ static int hlMonitor(lua_State* L) {
     const auto         existing = std::ranges::find_if(Config::monitorRuleMgr()->all(), [&output](const auto& rule) { return rule.m_name == output; });
     if (existing != Config::monitorRuleMgr()->all().end())
         parser.rule() = *existing;
+
+    // inherit: the rule starts as the one the screen has now (its own, one naming it by
+    // description, or the one for every screen), so that what this one leaves out stays as it was
+    lua_getfield(L, 1, "inherit");
+    const bool inherit = lua_isboolean(L, -1) && lua_toboolean(L, -1);
+    lua_pop(L, 1);
+    if (inherit) {
+        for (const auto& m : State::monitorState()->allMonitors()) {
+            if (!m || !m->m_output || m->m_isUnsafeFallback || !m->matchesStaticSelector(output))
+                continue;
+            parser.rule()              = Config::monitorRuleMgr()->get(m);
+            parser.rule().m_name       = output;
+            parser.rule().m_fromConfig = false;
+            break;
+        }
+    }
     if (!self->isDynamicParse())
         parser.rule().m_fromConfig = true;
 
@@ -1117,7 +1134,7 @@ static int hlMonitor(lua_State* L) {
 
         const char* key = lua_tostring(L, -2);
 
-        if (std::string_view{key} == "output") {
+        if (std::string_view{key} == "output" || std::string_view{key} == "inherit") {
             lua_pop(L, 1);
             continue;
         }
