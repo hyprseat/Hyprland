@@ -381,12 +381,15 @@ void CDRMLeaseProtocol::withdraw(PHLMONITOR monitor) {
         }
     }
 
-    // the compositor takes the output back: revoke leases that include it
+    // the compositor takes the output back: revoke leases that include it. Unplugged and plugged back meanwhile, it is
+    // another monitor here than the one that was asked for: its output says which lease has it
+    const auto HELDBY = monitor->m_output->getBackend()->type() == Aquamarine::AQ_BACKEND_DRM ? sc<Aquamarine::CDRMOutput*>(monitor->m_output.get())->lease.lock() : nullptr;
+
     for (auto const& l : m_leases) {
         if (!l->m_lease || !l->m_lease->active)
             continue;
 
-        if (std::ranges::any_of(l->m_requested, [monitor](const auto& c) { return c && c->m_monitor == monitor; })) {
+        if (l->m_lease == HELDBY || std::ranges::any_of(l->m_requested, [monitor](const auto& c) { return c && c->m_monitor == monitor; })) {
             LOG(Log::DEBUG, "Revoking the lease of {}: the output is no longer leasable", monitor->m_name);
             l->m_lease->terminate();
         }

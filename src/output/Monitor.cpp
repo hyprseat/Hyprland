@@ -301,6 +301,9 @@ void CMonitor::onConnect(bool noRule) {
 
         m_listeners.frame.reset();
 
+        // the rule it is off by: without it, one that says no more than that it is back on seems to change nothing
+        m_activeMonitorRule = monitorRule;
+
         if (monitorRule.m_leasable)
             offerForLease();
         return;
