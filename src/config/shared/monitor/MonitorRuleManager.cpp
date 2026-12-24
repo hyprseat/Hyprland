@@ -40,8 +40,26 @@ void CMonitorRuleManager::add(CMonitorRule&& x) {
     scheduleReload();
 }
 
+// the same output, however each names it
+static bool sameOutput(const std::string& a, const std::string& b) {
+    return a == b || std::ranges::any_of(State::monitorState()->allMonitors(), [&](const auto& m) { return m && m->matchesStaticSelector(a) && m->matchesStaticSelector(b); });
+}
+
+void CMonitorRuleManager::setLent(const std::string& output, bool lent) {
+    std::erase_if(m_lent, [&output](const auto& e) { return sameOutput(e, output); });
+    if (lent)
+        m_lent.emplace_back(output);
+}
+
+bool CMonitorRuleManager::isLent(const std::string& output) const {
+    return std::ranges::any_of(m_lent, [&output](const auto& e) { return sameOutput(e, output); });
+}
+
 CMonitorRule CMonitorRuleManager::get(const PHLMONITOR PMONITOR) {
-    auto applyWlrOutputConfig = [PMONITOR](CMonitorRule rule) -> CMonitorRule {
+    auto applyWlrOutputConfig = [this, PMONITOR](CMonitorRule rule) -> CMonitorRule {
+        if (std::ranges::any_of(m_lent, [&PMONITOR](const auto& e) { return PMONITOR->matchesStaticSelector(e); }))
+            rule.m_leasable = true;
+
         const auto CONFIG = PROTO::outputManagement->getOutputStateFor(PMONITOR);
 
         if (!CONFIG)

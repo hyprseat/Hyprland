@@ -1122,8 +1122,13 @@ static int hlMonitor(lua_State* L) {
             break;
         }
     }
-    if (!self->isDynamicParse())
+    const bool runtime = self->isDynamicParse();
+    if (!runtime)
         parser.rule().m_fromConfig = true;
+    else if (Config::monitorRuleMgr()->isLent(output))
+        parser.rule().m_leasable = true;
+
+    bool saysLeasable = false;
 
     lua_pushnil(L);
     while (lua_next(L, 1) != 0) {
@@ -1147,6 +1152,8 @@ static int hlMonitor(lua_State* L) {
             continue;
         }
 
+        saysLeasable = saysLeasable || std::string_view{key} == "leasable";
+
         auto val = UP<ILuaConfigValue>(desc->factory());
         auto err = val->parse(L);
         if (err.errorCode != PARSE_ERROR_OK)
@@ -1156,6 +1163,9 @@ static int hlMonitor(lua_State* L) {
 
         lua_pop(L, 1);
     }
+
+    if (runtime && saysLeasable)
+        Config::monitorRuleMgr()->setLent(output, parser.rule().m_leasable);
 
     Config::monitorRuleMgr()->add(std::move(parser.rule()));
 
