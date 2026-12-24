@@ -1326,6 +1326,14 @@ float CMonitor::getDefaultScale() {
     if (!m_output)
         return 1;
 
+    // projectors and some TVs give no size, or the shape of their picture (16 by 9) in its place: they are
+    // not tiny screens of a very high PPI. A 4K one is looked at from afar.
+    const auto SIZE    = m_output->physicalSize;
+    const bool UNKNOWN = SIZE.x <= 0 || SIZE.y <= 0;
+    const bool SHAPE   = (SIZE.x == 160 && (SIZE.y == 90 || SIZE.y == 100)) || (SIZE.x == 16 && (SIZE.y == 9 || SIZE.y == 10));
+    if (UNKNOWN || SHAPE)
+        return std::min(m_pixelSize.x, m_pixelSize.y) >= 2160 ? 2 : 1;
+
     static constexpr double MMPERINCH = 25.4;
 
     const auto              DIAGONALPX = sqrt(pow(m_pixelSize.x, 2) + pow(m_pixelSize.y, 2));
