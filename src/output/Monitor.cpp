@@ -55,6 +55,7 @@
 #include "MonitorFrameScheduler.hpp"
 #include "OutputCommitCoordinator.hpp"
 #include <aquamarine/output/Output.hpp>
+#include <aquamarine/backend/DRM.hpp>
 #include "debug/log/Logger.hpp"
 #include "notification/NotificationOverlay.hpp"
 #include "MonitorFrameScheduler.hpp"
@@ -536,6 +537,14 @@ static NColorManagement::eTransferFunction chooseTF(NTransferFunction::eTF tf) {
 
         default: UNREACHABLE();
     }
+}
+
+// Off here, lit all the same: it could not be turned off while another session was in front, and nobody can lease it.
+bool CMonitor::stillLit() const {
+    if (m_enabled || m_isBeingLeased || !m_output || m_output->nonDesktop || m_output->getBackend()->type() != Aquamarine::AQ_BACKEND_DRM)
+        return false;
+
+    return sc<Aquamarine::CDRMOutput*>(m_output.get())->enabledState;
 }
 
 void CMonitor::applyCMType(NCMType::eCMType cmType, NTransferFunction::eTF cmSdrEotf) {

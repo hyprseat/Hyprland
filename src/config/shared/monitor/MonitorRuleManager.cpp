@@ -173,7 +173,8 @@ void CMonitorRuleManager::ensureMonitorStatus() {
                 mustApplySoft = true;
         }
 
-        auto cmp = rule.compare(m->m_activeMonitorRule);
+        // (one that could not be turned off is not as its rule says, though that rule is the one in force)
+        auto cmp = m->stillLit() ? COMPARISON_NO_MATCH : rule.compare(m->m_activeMonitorRule);
 
         if (!mustApplySoft && cmp == COMPARISON_FULL_MATCH)
             continue;

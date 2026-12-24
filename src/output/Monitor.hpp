@@ -264,6 +264,7 @@ namespace Monitor {
         void         onDisconnect(bool destroy = false);
         void         offerForLease();
         void         withdrawFromLease();
+        bool         stillLit() const;
         void         applyCMType(NCMType::eCMType cmType, NTransferFunction::eTF cmSdrEotf);
         void         addDamage(const pixman_region32_t* rg);
         void         addDamage(const CRegion& rg);
