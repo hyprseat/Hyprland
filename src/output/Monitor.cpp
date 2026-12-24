@@ -1063,15 +1063,22 @@ bool CMonitor::applyMonitorRule(Config::CMonitorRule&& pMonitorRule) {
 }
 
 void CMonitor::scheduleModeRetry() {
-    static constexpr int  MAX_MODE_RETRIES = 3;
-    static constexpr auto RETRY_DELAY      = std::chrono::seconds(1);
+    static constexpr int MAX_MODE_RETRIES = 3;
 
-    if (m_modeRetryTimer || m_modeRetryCount >= MAX_MODE_RETRIES)
+    // a supervised session's card is lent to it: while the session that lends it is not in front, the
+    // kernel refuses every mode, for however long that is. It goes on trying, less and less often.
+    const bool SUPERVISED = g_pCompositor->m_aqBackend->hasSession() && g_pCompositor->m_aqBackend->session->supervised();
+
+    if (m_modeRetryTimer || (m_modeRetryCount >= MAX_MODE_RETRIES && !SUPERVISED))
         return;
 
     m_modeRetryCount++;
 
-    LOG(Log::WARN, "Monitor {} failed to find a valid mode, retrying in 1s ({}/{})", m_name, m_modeRetryCount, MAX_MODE_RETRIES);
+    // 1 s for the first ones, then 2, 4 and 8
+    const auto RETRY_DELAY = std::chrono::seconds(1 << std::clamp(m_modeRetryCount - MAX_MODE_RETRIES, 0, 3));
+
+    LOG(Log::WARN, "Monitor {} failed to find a valid mode, retrying in {}s ({}{})", m_name, RETRY_DELAY.count(), m_modeRetryCount,
+        SUPERVISED ? "" : std::format("/{}", MAX_MODE_RETRIES));
 
     m_modeRetryTimer = makeShared<CEventLoopTimer>(
         RETRY_DELAY,
@@ -1087,6 +1094,10 @@ void CMonitor::scheduleModeRetry() {
 
             auto rule = PMONITOR->m_activeMonitorRule;
             PMONITOR->applyMonitorRule(std::move(rule));
+
+            // it has a size at last: what was laid out for one of none is laid out again
+            if (PMONITOR->m_currentMode)
+                State::monitorLayoutController()->scheduleRecheck();
         },
         nullptr);
     g_pEventLoopManager->addTimer(m_modeRetryTimer);
