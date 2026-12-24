@@ -1104,7 +1104,8 @@ static int hlMonitor(lua_State* L) {
     CMonitorRuleParser parser(output);
 
     const auto         existing = std::ranges::find_if(Config::monitorRuleMgr()->all(), [&output](const auto& rule) { return rule.m_name == output; });
-    if (existing != Config::monitorRuleMgr()->all().end())
+    bool               known    = existing != Config::monitorRuleMgr()->all().end();
+    if (known)
         parser.rule() = *existing;
 
     // inherit: the rule starts as the one the screen has now (its own, one naming it by
@@ -1119,6 +1120,7 @@ static int hlMonitor(lua_State* L) {
             parser.rule()              = Config::monitorRuleMgr()->get(m);
             parser.rule().m_name       = output;
             parser.rule().m_fromConfig = false;
+            known                      = true;
             break;
         }
     }
@@ -1129,6 +1131,7 @@ static int hlMonitor(lua_State* L) {
         parser.rule().m_leasable = true;
 
     bool saysLeasable = false;
+    bool saysMore     = false;
 
     lua_pushnil(L);
     while (lua_next(L, 1) != 0) {
@@ -1152,7 +1155,10 @@ static int hlMonitor(lua_State* L) {
             continue;
         }
 
-        saysLeasable = saysLeasable || std::string_view{key} == "leasable";
+        if (std::string_view{key} == "leasable")
+            saysLeasable = true;
+        else
+            saysMore = true;
 
         auto val = UP<ILuaConfigValue>(desc->factory());
         auto err = val->parse(L);
@@ -1166,6 +1172,11 @@ static int hlMonitor(lua_State* L) {
 
     if (runtime && saysLeasable)
         Config::monitorRuleMgr()->setLent(output, parser.rule().m_leasable);
+
+    // lent, or taken back, while it is off, with no rule of its own: it comes on with the one it would
+    // have had, by its description or for every screen
+    if (runtime && inherit && !known && !saysMore)
+        return 0;
 
     Config::monitorRuleMgr()->add(std::move(parser.rule()));
 
