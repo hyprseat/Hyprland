@@ -2773,9 +2773,12 @@ PImageDescription CMonitor::workBufferImageDescription() {
 WP<CMonitorResources> CMonitor::resources() {
     const auto DRM_FORMAT = useFP16() ? DRM_FORMAT_ABGR16161616F : m_output->state->state().drmFormat;
     const auto DESC       = workBufferImageDescription();
+    // one for which no mode has been accepted yet has no size: nothing is drawn there, but whoever goes
+    // through the monitors gets its buffers too, and there are none of 0x0
+    const auto SIZE = m_transformedSize.clamp(Vector2D{1, 1});
 
-    if (!m_resources || m_resources->m_drmFormat != DRM_FORMAT || m_resources->m_size != m_transformedSize)
-        m_resources = makeUnique<CMonitorResources>(m_self, DRM_FORMAT, m_transformedSize, DESC);
+    if (!m_resources || m_resources->m_drmFormat != DRM_FORMAT || m_resources->m_size != SIZE)
+        m_resources = makeUnique<CMonitorResources>(m_self, DRM_FORMAT, SIZE, DESC);
 
     if (m_resources->m_imageDescription != DESC)
         m_resources->setImageDescription(DESC);
